@@ -1,0 +1,65 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: car-rental-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  minio:
+    image: minio/minio:latest
+    container_name: car-rental-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  backend:
+    build:
+      context: ./backend
+    container_name: car-rental-backend
+    restart: unless-stopped
+    depends_on:
+      - mongo
+      - minio
+    environment:
+      PORT: 5000
+      NODE_ENV: production
+      MONGO_URI: mongodb://mongo:27017/car_rental_db
+      JWT_SECRET: super-secret-key
+      JWT_EXPIRES_IN: 1d
+      ADMIN_EMAIL: admin@carrental.local
+      ADMIN_PASSWORD: Admin123!
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_USE_SSL: "false"
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      MINIO_BUCKET_NAME: car-images
+      MINIO_PUBLIC_URL: http://localhost:9000
+    ports:
+      - "5000:5000"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: car-rental-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:5000/api/v1
+    ports:
+      - "3000:3000"
+
+volumes:
+  mongo_data:
+  minio_data:
